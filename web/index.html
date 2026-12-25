@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BugMemory Mesh — no agent solves the same bug twice</title>
+<meta name="description" content="Multi-agent incident memory on Meko: triage, fixer and reviewer agents share one datapack of dead-ends, decisions and fixes. Measured 92.1% token savings, 8/8 dead-end recall.">
+<style>
+  :root{
+    --paper:#faf7f0; --ink:#1a1712; --muted:#6b6257; --line:#e3dccd;
+    --accent:#c2410c; --amber:#b45309; --good:#166534; --panel:#fffdf8;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.55}
+  .wrap{max-width:880px;margin:0 auto;padding:0 20px 72px}
+  header{display:flex;align-items:center;gap:14px;padding:28px 0 8px;flex-wrap:wrap}
+  header img{width:52px;height:52px;border-radius:14px}
+  .brand{font-weight:800;font-size:20px;letter-spacing:-.02em;white-space:nowrap}
+  .brand small{display:block;font-weight:500;font-size:12.5px;color:var(--muted);font-family:var(--mono)}
+  .mode{margin-left:auto;font-family:var(--mono);font-size:12px;border:1.5px solid var(--ink);
+    border-radius:999px;padding:5px 12px;background:var(--panel);white-space:nowrap}
+  .mode b{color:var(--accent)}
+  h1{font-size:clamp(34px,7vw,56px);line-height:1.04;letter-spacing:-.03em;margin:36px 0 16px;font-weight:850}
+  h1 .hl{color:var(--accent)}
+  .lede{font-size:18px;color:#3d372f;max-width:640px}
+  .lede b{color:var(--ink)}
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:0;margin:36px 0;border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+  .stat{padding:18px 14px 16px 0;border-bottom:1px solid var(--line)}
+  .stat .n{font-size:34px;font-weight:850;letter-spacing:-.02em}
+  .stat .n span{color:var(--accent)}
+  .stat .l{font-family:var(--mono);font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:2px}
+  @media(min-width:640px){.stats{grid-template-columns:repeat(4,1fr)}.stat{border-bottom:none}}
+  section{margin-top:52px}
+  .kicker{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--accent);font-weight:700}
+  h2{font-size:26px;letter-spacing:-.02em;margin:6px 0 10px}
+  p.body{color:#3d372f;max-width:680px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+  .searchrow{display:flex;gap:8px;flex-wrap:wrap}
+  .searchrow input{flex:1 1 240px;font-size:16px;padding:12px 14px;border:1.5px solid var(--ink);
+    border-radius:10px;background:#fff;font-family:var(--sans)}
+  .searchrow button{font-size:15px;font-weight:700;padding:12px 20px;border-radius:10px;border:1.5px solid var(--ink);
+    background:var(--ink);color:var(--paper);cursor:pointer}
+  .searchrow button:active{transform:translateY(1px)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .chip{font-family:var(--mono);font-size:12px;border:1px solid var(--line);background:var(--paper);
+    border-radius:999px;padding:5px 11px;cursor:pointer}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  .hit{padding:14px 0;border-bottom:1px solid var(--line)}
+  .hit:last-child{border-bottom:none;padding-bottom:2px}
+  .tag{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:700;text-transform:uppercase;
+    letter-spacing:.06em;padding:2px 8px;border-radius:5px;margin-right:8px;vertical-align:1px}
+  .tag.dead-end{background:#fee2e2;color:#991b1b}
+  .tag.decision{background:#fef3c7;color:#92400e}
+  .tag.fix{background:#dcfce7;color:#166534}
+  .tag.incident{background:#e0e7ff;color:#3730a3}
+  .tag.note{background:#e7e5e4;color:#44403c}
+  .hit .t{font-weight:700}
+  .hit .m{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:3px}
+  .bar-row{display:grid;grid-template-columns:1fr;gap:4px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .bar-row:last-child{border-bottom:none}
+  .bar-row .q{font-size:14px;font-weight:600}
+  .bar-track{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .bar{height:12px;border-radius:3px;background:var(--accent);min-width:3px}
+  .bar.base{background:#d6cdb8}
+  .flow{display:grid;gap:0;margin-top:16px}
+  .step{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .step:last-child{border-bottom:none}
+  .step .num{font-family:var(--mono);font-weight:800;color:var(--accent);font-size:15px;padding-top:1px}
+  .step b{display:block}
+  .step span{color:#3d372f;font-size:15px}
+  code,pre{font-family:var(--mono)}
+  pre{background:var(--ink);color:#f5efe3;border-radius:12px;padding:16px;overflow-x:auto;
+    font-size:13px;line-height:1.6;margin-top:14px}
+  pre .c{color:#a89f8d}
+  .honest{border:1.5px dashed var(--amber);border-radius:14px;padding:16px 18px;margin-top:16px;background:#fffbeb}
+  .honest b{color:var(--amber)}
+  table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14.5px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-family:var(--mono);font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+  footer{margin-top:64px;padding-top:20px;border-top:2px solid var(--ink);
+    font-family:var(--mono);font-size:12.5px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+  footer a{color:var(--accent);text-decoration:none;font-weight:700}
+  .src{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect x='16' y='16' width='480' height='480' rx='96' fill='%231a1712'/%3E%3Cg stroke='%23f59e0b' stroke-width='14' stroke-linecap='round'%3E%3Cline x1='256' y1='256' x2='256' y2='118'/%3E%3Cline x1='256' y1='256' x2='376' y2='187'/%3E%3Cline x1='256' y1='256' x2='376' y2='325'/%3E%3Cline x1='256' y1='256' x2='256' y2='394'/%3E%3Cline x1='256' y1='256' x2='136' y2='325'/%3E%3Cline x1='256' y1='256' x2='136' y2='187'/%3E%3Cline x1='256' y1='118' x2='376' y2='187'/%3E%3Cline x1='376' y1='187' x2='376' y2='325'/%3E%3Cline x1='376' y1='325' x2='256' y2='394'/%3E%3Cline x1='256' y1='394' x2='136' y2='325'/%3E%3Cline x1='136' y1='325' x2='136' y2='187'/%3E%3Cline x1='136' y1='187' x2='256' y2='118'/%3E%3C/g%3E%3Cg fill='%23faf7f0'%3E%3Ccircle cx='256' cy='118' r='34'/%3E%3Ccircle cx='376' cy='187' r='34'/%3E%3Ccircle cx='376' cy='325' r='34'/%3E%3Ccircle cx='256' cy='394' r='34'/%3E%3Ccircle cx='136' cy='325' r='34'/%3E%3Ccircle cx='136' cy='187' r='34'/%3E%3C/g%3E%3Ccircle cx='256' cy='256' r='58' fill='%23c2410c' stroke='%23faf7f0' stroke-width='10'/%3E%3Cpath d='M232 256 l17 17 l32 -34' fill='none' stroke='%23faf7f0' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" alt="BugMemory Mesh logo">
+    <div class="brand">BugMemory Mesh<small>multi-agent incident memory · ContextCon</small></div>
+    <div class="mode" id="modeBadge">mode: <b>LOCAL</b></div>
+  </header>
+
+  <h1>No agent solves<br>the same bug <span class="hl">twice.</span></h1>
+  <p class="lede">Triage, fixer and reviewer agents share <b>one Meko datapack</b> of incidents,
+  dead-ends, decisions and fixes. Before fixing anything, an agent searches what the team
+  already learned — including what <b>already failed</b> — and injects only the relevant slice.</p>
+
+  <div class="stats">
+    <div class="stat"><div class="n">92.1<span>%</span></div><div class="l">avg token savings, measured</div></div>
+    <div class="stat"><div class="n">8<span>/8</span></div><div class="l">dead-end recall in top-3</div></div>
+    <div class="stat"><div class="n">5,848</div><div class="l">corpus tokens, 42 memories</div></div>
+    <div class="stat"><div class="n">~460</div><div class="l">tokens actually injected</div></div>
+  </div>
+
+  <section>
+    <div class="kicker">Try it — dead-end recall</div>
+    <h2>Ask like a fixing agent would</h2>
+    <p class="body">This searches the seeded incident corpus (8 production incidents). Notice the
+    dead-ends surface first — that is the point. An agent that reads “retrying 401s made
+    logouts worse” never wastes a canary re-learning it.</p>
+    <div class="panel">
+      <div class="searchrow">
+        <input id="q" type="text" value="users randomly logged out 401 after token refresh"
+               aria-label="Search shared incident memory">
+        <button id="go" type="button">Search memory</button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div id="results" style="margin-top:8px"></div>
+      <div class="src" id="srcNote">Snapshot of the measured local run · run <code>npm start</code> for the live API</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="kicker">Token efficiency — measured, not asserted</div>
+    <h2>Whole history vs retrieved slice</h2>
+    <p class="body">Baseline is what teams pay today when they dump the whole incident history
+    into context: <b>5,848 tokens</b> for this corpus, growing forever. BugMemory Mesh injects
+    the top-3 slice. Same estimator both sides; reproduce with <code>npm run demo</code>.</p>
+    <div class="panel" id="bench"></div>
+  </section>
+
+  <section>
+    <div class="kicker">How memory becomes knowledge</div>
+    <h2>Private → approval → shared</h2>
+    <div class="flow">
+      <div class="step"><div class="num">01</div><div><b>Agent records privately</b>
+        <span>Dead-ends, decisions and fixes land in the agent’s private scope first. Secrets and PII are redacted before write — a shared memory that leaks a credential is worse than no memory.</span></div></div>
+      <div class="step"><div class="num">02</div><div><b>Promotion is requested</b>
+        <span>Nothing becomes shared knowledge silently. The memory enters <code>pending-promotion</code> with full provenance: agent, session, source, timestamp.</span></div></div>
+      <div class="step"><div class="num">03</div><div><b>A reviewer agent approves</b>
+        <span>The author cannot approve their own memory — enforced in code, covered by tests. Approval flips scope to shared and stamps <code>approvedBy</code> into provenance.</span></div></div>
+      <div class="step"><div class="num">04</div><div><b>Every step is auditable</b>
+        <span>The audit trail answers “why did the agent do that?” in under two minutes: who recorded, requested, approved or rejected what, and when.</span></div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="kicker">Surfaces</div>
+    <h2>One memory, every agent interface</h2>
+    <table>
+      <tr><th>Surface</th><th>What it is</th></tr>
+      <tr><td><code>bugmemory</code> CLI</td><td>search / add / promote / approve / audit / bench from any shell or CI job</td></tr>
+      <tr><td>MCP server (stdio)</td><td>8 tools any MCP-capable coding agent can mount: <code>bugmemory_search</code> first, always</td></tr>
+      <tr><td>REST API</td><td><code>/api/search</code>, <code>/api/context</code>, <code>/api/audit</code>, <code>/api/bench</code> + this web demo</td></tr>
+      <tr><td>Meko cloud adapter</td><td>clean-room MCP JSON-RPC client; set <code>MEKO_API_KEY</code> and writes mirror to your Meko datapack</td></tr>
+    </table>
+    <pre><span class="c"># one-command proof — offline, no account, measured numbers</span>
+npm install &amp;&amp; npm run demo
+
+<span class="c"># live demo + REST API on :4173</span>
+npm start
+
+<span class="c"># mount as MCP tools in your coding agent</span>
+npm run mcp
+
+<span class="c"># switch to Meko cloud (your key, your datapack)</span>
+MEKO_API_KEY=… npm start   <span class="c"># mode flips LOCAL → MEKO_CLOUD</span></pre>
+    <div class="honest"><b>Honest mode labelling.</b> Without <code>MEKO_API_KEY</code> everything runs on the
+    local datapack engine and says <b>LOCAL</b> everywhere — CLI, API, MCP results, this page.
+    Cloud evidence is only ever produced by a real keyed call to Meko. No key, no cloud claims.</div>
+  </section>
+
+  <footer>
+    <span>BugMemory Mesh · ContextCon (Yugabyte × HackerEarth)</span>
+    <a href="https://github.com/agungvg/bugmemory-mesh">github.com/agungvg/bugmemory-mesh</a>
+    <span>MIT</span>
+  </footer>
+</div>
+
+<script>
+const CORPUS = [{"kind":"incident","title":"Intermittent 401s after access token refresh under parallel requests","body":"Users saw random logouts roughly once per hour. Logs showed bursts of 401 responses immediately after a successful token refresh, always when the dashboard fired six or more parallel API calls with an expired access token. Each call independently triggered a refresh; the identity provider rotated the refresh token on first use, so every subsequent refresh presented an already-rotated token and was rejected as reuse, which revoked the whole token family and forced a full re-login. Reproduction needed concurrency: a single request never failed, which is why staging smoke tests stayed green for weeks while production burned.","tags":["auth","token","race","401"],"agent":"triage-agent"},{"kind":"dead-end","title":"DEAD END: retrying 401 responses with backoff made logouts worse","body":"First attempt added automatic retry with exponential backoff on any 401. It made things measurably worse: retries raced the same rotation window, multiplied refresh attempts, and tripped the provider reuse detection faster, converting a one-in-twenty logout rate into one-in-five during the canary. Lesson recorded so no agent tries it again: a 401 caused by refresh-token rotation is not a transient error, retrying it is actively harmful. Reverted within the hour; the retry helper still exists for 5xx only and must never be wired to auth failures.","tags":["auth","retry","401"],"agent":"fixer-agent"},{"kind":"dead-end","title":"DEAD END: extending access token lifetime only hid the refresh race","body":"Second attempt stretched access token lifetime from 15 to 60 minutes to reduce refresh frequency. Logout rate dropped but did not disappear, and security review rejected the change because it widened the stolen-token window fourfold for zero root-cause progress. The race still fired whenever expiry finally happened under load. Recorded as a dead end: lifetime tuning changes how often a concurrency bug triggers, never whether it triggers. Any future proposal to fix auth flakes by changing expiry should be rejected on sight with a link to this memory.","tags":["auth","token","expiry","clock"],"agent":"fixer-agent"},{"kind":"decision","title":"DECISION: single-flight refresh with a shared in-flight promise","body":"Decision after two dead ends: all concurrent callers must share exactly one in-flight refresh. The first caller to notice expiry starts the refresh and stores the promise; every other caller awaits the same promise instead of starting its own. This guarantees one rotation per expiry window regardless of parallelism, which matches how the identity provider expects refresh tokens to be used. Alternative considered was a server-side token broker, rejected as over-engineering for a client-side race. Decision owner reviewer-agent, agreed by triage and fixer after the retry canary data came in.","tags":["auth","single-flight","decision"],"agent":"reviewer-agent"},{"kind":"fix","title":"FIX: single-flight token refresh shipped, logout rate to zero","body":"Implemented a module-level in-flight refresh promise cleared in a finally block, with a queue of waiters resolved with the new access token. Added a regression test firing 50 parallel requests against an expired token and asserting exactly one refresh call and zero 401s. Production logout rate fell to zero within one deploy and stayed there for 30 days of monitoring. The key detail future agents must preserve: clear the in-flight slot only after waiters resolve, otherwise a late caller starts a second refresh inside the same rotation window and the bug returns.","tags":["auth","single-flight","fix"],"agent":"fixer-agent"},{"kind":"note","title":"Watch refresh-token reuse alarms as the early signal for auth races","body":"The identity provider emits a reuse-detection alarm minutes before users report logouts. Wiring that alarm to the on-call channel turned a user-reported mystery into a paged, timestamped signal. Any future auth incident should start by checking reuse alarms and refresh concurrency, in that order, before reading application code. This note exists because the first investigation spent two days in session middleware that was never at fault.","tags":["auth","monitoring"],"agent":"triage-agent"},{"kind":"incident","title":"API latency cliffs every afternoon from Postgres connection pool exhaustion","body":"p99 latency jumped from 180ms to 9 seconds most afternoons, with pool wait queue depth spiking while database CPU sat idle. The database was healthy; the application was starving itself. Long-running report queries held connections for tens of seconds, and request handlers queued behind them. Because the pool is per-process and we run twelve replicas, total possible connections also approached the server limit, so raising the pool size had a hard ceiling. The pattern correlated with the reporting cron, not with user traffic, which misdirected the first two investigations toward load testing.","tags":["postgres","pool","timeout","database"],"agent":"triage-agent"},{"kind":"dead-end","title":"DEAD END: raising pool size moved the cliff, then hit the server limit","body":"Raising per-process pool size from 10 to 40 delayed the afternoon cliff by about an hour, then produced a worse failure: total connections across replicas exceeded the Postgres max_connections setting and new deploys could not connect at all. Bigger pools also let more report queries run concurrently, increasing lock contention. Recorded so nobody repeats it: pool size is a concurrency budget shared across every replica, not a per-process knob you turn until latency improves. The arithmetic replicas times pool size must stay under the server limit with headroom for migrations and admin sessions.","tags":["postgres","pool","scaling"],"agent":"fixer-agent"},{"kind":"dead-end","title":"DEAD END: statement timeouts on report queries caused retry storms","body":"Adding a 5 second statement timeout to report queries looked principled and backfired: the reporting job retried each killed query immediately, so the same expensive scans restarted continuously and held connections almost permanently. Timeout without backoff and without fixing the query plan is a load amplifier. If a future agent proposes timeouts as the fix for pool exhaustion, this memory is the rebuttal: first separate the workloads, then tune timeouts with jittered backoff on the retry side.","tags":["postgres","timeout","retry"],"agent":"fixer-agent"},{"kind":"decision","title":"DECISION: separate pools for request traffic and reporting, hard budgets","body":"Decision: split into two pools with hard budgets, request pool sized for p99 concurrency, reporting pool capped at 4 connections with a queue and a deadline after which reports defer instead of competing. Total budget across replicas documented in the runbook with the multiplication shown. A pgbouncer-style external pooler was considered and deferred: correct long-term, but the in-process split solved the incident in a day without new infrastructure. Revisit the external pooler when replica count doubles.","tags":["postgres","pool","isolation","decision"],"agent":"reviewer-agent"},{"kind":"fix","title":"FIX: workload pool isolation plus missing index on report query","body":"Shipped separate pools and, while profiling the reporting queries, found the real amplifier: a sequential scan over 40 million rows because the composite index on tenant and created_at was never created after a schema split. Adding the index cut the worst report from 38 seconds to 0.4 seconds. Afternoon p99 returned to 190ms and pool wait queue stayed at zero for a month. Future pool incidents: check for missing indexes and workload mixing before touching pool sizes, in that order.","tags":["postgres","pool","fix","index"],"agent":"fixer-agent"},{"kind":"note","title":"Pool wait queue depth is the metric; database CPU was a red herring","body":"Every dashboard led with database CPU, which was idle throughout, sending investigators to the wrong layer. The signal that mattered was application-side pool wait queue depth and connection hold time by query fingerprint. Both are now first-row panels. When latency cliffs appear with an idle database, suspect client-side queueing before server capacity.","tags":["postgres","runbook"],"agent":"reviewer-agent"},{"kind":"incident","title":"Cache stampede on hot key expiry took the origin down for 11 minutes","body":"A single product page key with a 60 second TTL expired during a traffic spike; thousands of concurrent requests missed simultaneously and all queried the origin database, which saturated and started timing out, which prevented the cache from ever refilling. Classic thundering herd. The origin query itself was fast in isolation, around 40ms, so load tests with warm cache never reproduced it. Only the synchronized expiry of a hot key under real traffic created the failure, and it self-sustained because every retry also missed.","tags":["cache","redis","stampede","hot-key"],"agent":"triage-agent"},{"kind":"dead-end","title":"DEAD END: longer TTL only made the eventual stampede bigger","body":"Extending the hot key TTL from 60 seconds to 10 minutes reduced stampede frequency but increased blast radius: more traffic accumulated behind the key, so when it finally expired the herd was ten times larger and the outage lasted longer. TTL tuning trades frequency for severity on hot keys. Jitter alone was also insufficient because one key has one expiry no matter how you jitter it. Recorded to kill the recurring suggestion that cache incidents are TTL problems; on hot keys they are concurrency problems.","tags":["cache","ttl","jitter"],"agent":"fixer-agent"},{"kind":"decision","title":"DECISION: stale-while-revalidate with single-flight refill lock","body":"Decision: serve stale content while exactly one request refills the cache under a short lock; everyone else gets the stale value immediately. Staleness budget agreed with product at 30 seconds for product pages, zero for pricing. This bounds origin load to one query per key per refresh window regardless of traffic, which is the invariant that actually prevents stampedes. Probabilistic early expiration was considered and kept as a later refinement, not the primary defense.","tags":["cache","stale-while-revalidate","decision"],"agent":"reviewer-agent"},{"kind":"fix","title":"FIX: SWR plus refill lock, origin QPS during expiry fell 400x","body":"Implemented stale-while-revalidate with a Redis SET NX lock with 5 second expiry as the refill guard, falling back to stale on lock contention. Measured origin queries during a hot key expiry under load test: from roughly 4,000 concurrent to exactly 1. The lock expiry matters: if the refilling process dies, the lock must free itself or the key serves stale forever, so lock TTL plus a stale-age alarm were shipped together. Any future cache work must preserve both halves.","tags":["cache","fix","lock"],"agent":"fixer-agent"},{"kind":"note","title":"Alarm on stale age, not cache hit ratio","body":"Hit ratio stayed above 98 percent during the stampede because only one key was involved. Stale age per hot key and refill lock contention are the metrics that would have paged us in the first minute. Hit ratio is a cost metric, not a health metric, for hot-key workloads.","tags":["cache","monitoring"],"agent":"triage-agent"},{"kind":"incident","title":"Duplicate payment webhooks double-credited customer balances","body":"The payment provider retried webhook deliveries after our endpoint answered slowly, and our handler credited the balance on every delivery. Fourteen customers were double-credited before finance caught it in reconciliation. The provider documents at-least-once delivery; our handler implicitly assumed exactly-once. The event id was present in every payload and ignored. Slow acknowledgment was the trigger, missing idempotency was the bug, and the two compounded: the slower we got, the more duplicates arrived.","tags":["webhook","payments","idempotency","duplicate"],"agent":"triage-agent"},{"kind":"dead-end","title":"DEAD END: in-memory dedupe set lost state on every deploy","body":"First fix kept processed event ids in an in-memory set. It passed tests and failed in production within a day: deploys and autoscaling meant each replica had its own set and every restart forgot everything, so duplicates delivered to a different replica or after a deploy still double-credited. Idempotency state must live in the same transactional store as the balance it protects. Any agent proposing in-process dedupe for money movement should be shown this memory and stopped.","tags":["webhook","dedupe","memory"],"agent":"fixer-agent"},{"kind":"decision","title":"DECISION: idempotency key table with unique constraint, same transaction","body":"Decision: insert the provider event id into a processed_events table with a unique constraint inside the same database transaction that credits the balance. Duplicate delivery violates the constraint, the transaction rolls back, and we return 200 so the provider stops retrying. Returning 200 on duplicates is deliberate: a 4xx would trigger more retries of an event we have already applied. The unique constraint is the mechanism, not application-level checking, because check-then-insert races under concurrent duplicate delivery.","tags":["webhook","idempotency","decision","payments"],"agent":"reviewer-agent"},{"kind":"fix","title":"FIX: transactional idempotency shipped, duplicates now no-op with 200","body":"Shipped the processed_events table, wrapped credit plus insert in one transaction, and ack fast by moving downstream notifications to a queue. Replayed the original duplicate deliveries against staging: balances unchanged, all responses 200. Added a reconciliation job comparing provider settlement totals to credited totals daily, so any future double-credit is caught by us within a day instead of by finance within a week. Fast ack matters too: handlers should acknowledge in under a second and process asynchronously.","tags":["webhook","fix","idempotency"],"agent":"fixer-agent"},{"kind":"note","title":"Every money path needs an independent reconciliation check","body":"The bug was found by reconciliation, not monitoring, because every individual request looked successful. Any code path that moves money needs a scheduled comparison against the provider record of truth, with differences paged. Correctness of the handler and detection of handler failure are separate systems; ship both.","tags":["payments","reconciliation"],"agent":"reviewer-agent"},{"kind":"incident","title":"Nightly OOMKills on the image worker after batch size change","body":"The image-processing worker started dying with OOMKilled every night around 02:00, coinciding with a partner bulk import. Each pod loaded the full batch into memory before processing; batch size had grown from 200 to 5,000 images, and decoded bitmaps are roughly 40 times their compressed size. Memory limit was 2Gi, working set peaked near 6Gi. Kubernetes killed the container, the job retried from scratch, and the retry hit the same wall, so the import never completed and the queue backed up into the morning.","tags":["kubernetes","oom","memory","node"],"agent":"triage-agent"},{"kind":"dead-end","title":"DEAD END: raising memory limit to 8Gi just moved the kill to the node","body":"Raising the container memory limit let one pod survive by consuming most of the node, which then evicted neighboring pods including the API. The workload memory grows linearly with batch size, so any fixed limit is a temporary reprieve until the next bigger batch. Recorded: when memory usage scales with input size, the fix is streaming or chunking, never a bigger limit. Limit raises are for fixed working sets that were misestimated, which this was not.","tags":["kubernetes","memory","limits"],"agent":"fixer-agent"},{"kind":"decision","title":"DECISION: stream processing with bounded concurrency, memory independent of batch","body":"Decision: process images as a stream with at most 8 concurrent decodes, so peak memory is a function of concurrency, not batch size. Checkpoint progress per image so a killed pod resumes instead of restarting the batch. This makes the memory limit meaningful again and lets us set requests honestly for scheduling. The alternative, splitting batches at the producer, was rejected because it pushes our implementation detail onto every partner integration.","tags":["kubernetes","streaming","decision"],"agent":"reviewer-agent"},{"kind":"fix","title":"FIX: streaming worker, peak memory flat at 700Mi for any batch size","body":"Rewrote the worker to pull from a queue with bounded concurrency and per-item checkpointing. Peak memory measured flat at about 700Mi for batches of 200, 5,000, and a synthetic 50,000. Nightly import completes in 22 minutes with zero OOMKills over 60 days. The checkpoint table also made retries cheap, which removed the retry-amplification half of the original incident. Future bulk jobs must state their memory bound as a function of concurrency in the design doc, or they do not ship.","tags":["kubernetes","fix","streaming"],"agent":"fixer-agent"},{"kind":"note","title":"Alert on OOMKill reason, not just pod restarts","body":"Restart count alerts fired but were indistinguishable from deploy churn, so the first three nights were ignored. Alerting specifically on lastState terminated reason OOMKilled, grouped by workload, pages only for real memory failures. Restart metrics without reasons are noise.","tags":["kubernetes","alerting"],"agent":"triage-agent"},{"kind":"incident","title":"Scheduled reports fired an hour late after daylight saving transition","body":"After the spring DST transition, customer reports scheduled for 09:00 local arrived at 10:00. The scheduler stored the next run as a UTC timestamp computed once at creation, so the wall-clock intent was lost the moment the offset changed. Users think in wall-clock time, the system stored an instant, and the two diverge twice a year. Only customers in DST regions were affected, which made the bug look regional and delayed diagnosis by a day.","tags":["timezone","dst","scheduling","cron"],"agent":"triage-agent"},{"kind":"dead-end","title":"DEAD END: storing a fixed UTC offset per user breaks at every transition","body":"A quick fix stored each user UTC offset and added it at fire time. It worked until the autumn transition, when every stored offset was stale by an hour in the opposite direction. An offset is a snapshot, not a timezone; it cannot express future rule changes or transitions. Recorded because this fix gets proposed every time: store the IANA timezone name and the wall-clock time, compute instants at scheduling time, never persist a bare offset as user intent.","tags":["timezone","offset","cron"],"agent":"fixer-agent"},{"kind":"decision","title":"DECISION: store wall-clock plus IANA zone, resolve instants per occurrence","body":"Decision: schedules persist local time and IANA zone name; each occurrence instant is computed from those at enqueue time using the tz database. Ambiguous times during fall-back resolve to the first occurrence, nonexistent times during spring-forward shift forward by the gap, and both rules are documented in the product help. This matches user intent, which is the only correct semantics for recurring local schedules. One-shot reminders remain stored as instants, because there the instant is the intent.","tags":["timezone","decision","scheduling"],"agent":"reviewer-agent"},{"kind":"fix","title":"FIX: zone-aware scheduling shipped with transition tests for 6 zones","body":"Migrated schedules to wall-clock plus zone, backfilled zones from account settings, and added tests covering spring-forward gaps and fall-back ambiguity across six zones including half-hour and 45-minute offsets. Two transitions have passed since with zero timing complaints. The test fixtures pin specific transition dates so tz database updates that change future rules fail loudly in CI instead of silently in production.","tags":["timezone","fix","dst"],"agent":"fixer-agent"},{"kind":"note","title":"Time bugs need transition-date fixtures, not relative offsets","body":"Tests using now plus one hour never cross a transition and never catch these bugs. Pin fixtures to real transition instants for representative zones. Any scheduling change without a transition fixture should be sent back in review.","tags":["timezone","testing"],"agent":"reviewer-agent"},{"kind":"incident","title":"One malformed message blocked the order queue for three hours","body":"A single order message with a null currency field crashed the consumer, which retried it immediately, crashed again, and looped. Because the queue preserved order per partition, every later order for that partition waited behind the poison message. Head-of-line blocking turned one bad record into a three-hour order outage. The producer had deployed a schema change without a version bump, so consumers received a shape they could not parse and had no path to skip.","tags":["queue","poison-message","retry","worker"],"agent":"triage-agent"},{"kind":"dead-end","title":"DEAD END: exponential backoff alone still blocks the partition forever","body":"Adding backoff slowed the crash loop but the poison message still never succeeded, so the partition stayed blocked indefinitely, just more politely. Backoff fixes transient failures; a deterministically malformed message is a permanent failure and needs a bounded retry count plus somewhere to go. Recorded because backoff is the reflexive first answer to every queue incident. Ask first whether the failure can ever succeed on retry; if not, backoff is decoration.","tags":["queue","retry","backoff"],"agent":"fixer-agent"},{"kind":"decision","title":"DECISION: max 5 attempts then dead-letter queue with replay tooling","body":"Decision: bounded retries with backoff and jitter, then dead-letter queue, partition proceeds. DLQ messages carry the original payload, error, and attempt history, and a replay tool requeues them after a fix with the same idempotency keys. Alert fires on first DLQ arrival, not on depth, because one poison message is already an incident. Schema versioning with consumer-side tolerance for unknown fields was adopted at the same time so producer changes stop being consumer outages.","tags":["queue","dlq","decision"],"agent":"reviewer-agent"},{"kind":"fix","title":"FIX: DLQ plus schema tolerance, poison messages now isolated in seconds","body":"Shipped bounded retries, DLQ routing, replay CLI, and tolerant parsing that defaults missing optional fields while rejecting truly invalid ones to the DLQ with a reason code. In the next producer schema drift, three messages landed in the DLQ, alerted immediately, and were replayed after a consumer patch with zero partition blockage. The replay tool preserving idempotency keys is the detail that makes replay safe for orders; without it, replay risks double-processing.","tags":["queue","fix","dlq"],"agent":"fixer-agent"},{"kind":"note","title":"Producer schema changes are consumer incidents waiting to happen","body":"Both queue outages this year started as producer deploys. Contract tests in the producer pipeline, run against consumer schemas, now block breaking changes before deploy. Queue consumers should assume payloads will drift and design the failure path first.","tags":["queue","schema"],"agent":"triage-agent"},{"kind":"incident","title":"New listings invisible in search for up to 40 minutes after creation","body":"Sellers created listings that appeared on their profile immediately but not in search for up to 40 minutes. The indexing pipeline batched updates every 15 minutes and a failing transformer silently dropped batches containing emoji in titles, retrying them into the next window. Two bugs compounded: batch latency set the floor, silent drops set the ceiling. Support tickets said search is broken; the truth was indexing was lossy and nobody was alerted because the pipeline reported success on partial batches.","tags":["search","index","lag","relevance"],"agent":"triage-agent"},{"kind":"dead-end","title":"DEAD END: clearing the search cache did nothing, index itself was stale","body":"First response flushed search result caches repeatedly, which changed nothing because the documents were never in the index. Cache flushing is the search equivalent of turning it off and on again: it feels like action and produces no information. Recorded so the next responder checks document presence in the index directly before touching any cache layer. Diagnosis order matters: source of truth first, derived copies second, caches last.","tags":["search","cache","index"],"agent":"fixer-agent"},{"kind":"decision","title":"DECISION: change-data-capture indexing with per-document error isolation","body":"Decision: stream changes via CDC into the indexer with per-document error isolation, so one malformed listing fails alone into a quarantine table instead of poisoning its batch. Freshness target under 60 seconds from creation to searchable, measured end to end with a synthetic probe listing created every minute. Batch reindex remains as a nightly reconciliation that compares counts and repairs drift, because streaming systems still need a ground-truth sweep.","tags":["search","indexing","decision","cdc"],"agent":"reviewer-agent"},{"kind":"fix","title":"FIX: CDC indexing shipped, freshness p95 now 23 seconds","body":"Shipped CDC-based indexing with quarantine for unparseable documents and a freshness probe. p95 creation-to-searchable fell from 40 minutes to 23 seconds. The emoji transformer bug was fixed and covered by fixtures, but the structural win is isolation: bad documents quarantine individually with an alert, good documents never wait for them. Nightly reconciliation has caught two drift cases since, both repaired automatically before sellers noticed.","tags":["search","fix","cdc"],"agent":"fixer-agent"},{"kind":"note","title":"Partial batch success must be reported as failure with counts","body":"The pipeline logged success while dropping documents, which hid the bug for weeks. Any batch job must report attempted, succeeded, and quarantined counts, and alert when quarantined is nonzero. Success with silent loss is the most expensive kind of green dashboard.","tags":["search","observability"],"agent":"reviewer-agent"}];
+const BENCH = [
+  ["token refresh 401 logouts", 517, 91.2],
+  ["postgres pool exhaustion", 506, 91.3],
+  ["cache stampede hot key", 459, 92.2],
+  ["duplicate payment webhook", 452, 92.3],
+  ["kubernetes OOMKilled worker", 443, 92.4],
+  ["DST scheduled reports", 437, 92.5],
+  ["poison message queue", 437, 92.5],
+  ["search index lag", 442, 92.4]
+];
+const EXAMPLES = [
+  "users randomly logged out 401 after token refresh",
+  "postgres connection pool exhaustion latency",
+  "duplicate payment webhook double credited",
+  "kubernetes worker OOMKilled memory batch",
+  "poison message blocked order queue"
+];
+const STOP = new Set("the a an and or of to in is was were are be been it this that with for on at by from as not but we our".split(" "));
+const tok = s => s.toLowerCase().split(/[^a-z0-9_]+/).filter(t => t.length > 2 && !STOP.has(t));
+
+function searchLocal(q){
+  const qt = [...new Set(tok(q))];
+  const docs = CORPUS.map(m => tok(m.title + " " + m.tags.join(" ") + " " + m.body));
+  const df = {};
+  docs.forEach(ts => new Set(ts).forEach(t => df[t] = (df[t]||0)+1));
+  const idf = t => Math.log(1 + CORPUS.length/(1+(df[t]||0)));
+  return CORPUS.map((m,i)=>{
+    const tf = {}; docs[i].forEach(t=>tf[t]=(tf[t]||0)+1);
+    const titleT = new Set(tok(m.title)), tagT = new Set(m.tags.flatMap(tok));
+    let score = 0; const matched = [];
+    for(const t of qt){ const c = tf[t]||0; if(!c) continue; matched.push(t);
+      let w = (1+Math.log(c))*idf(t);
+      if(titleT.has(t)) w*=2.2; if(tagT.has(t)) w*=1.8; score+=w; }
+    if(!matched.length) return null;
+    score /= Math.sqrt(Math.max(docs[i].length,1));
+    if(m.kind==="dead-end") score*=1.25;
+    if(m.kind==="decision") score*=1.1;
+    return {m, score, matched};
+  }).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,4);
+}
+
+function render(hits){
+  const el = document.getElementById("results");
+  if(!hits.length){ el.innerHTML = '<div class="hit">No memories matched.</div>'; return; }
+  el.innerHTML = hits.map(h =>
+    `<div class="hit"><span class="tag ${h.m.kind}">${h.m.kind}</span><span class="t">${h.m.title}</span>
+     <div class="m">by ${h.m.agent} · score ${h.score.toFixed(3)} · matched: ${h.matched.join(", ")}</div></div>`
+  ).join("");
+}
+
+async function runSearch(){
+  const q = document.getElementById("q").value.trim();
+  if(!q) return;
+  try{
+    const r = await fetch("/api/search?limit=4&q=" + encodeURIComponent(q));
+    if(!r.ok) throw new Error("no api");
+    const data = await r.json();
+    if(!data.hits || !data.hits.length) throw new Error("empty");
+    document.getElementById("modeBadge").innerHTML = "mode: <b>" + data.mode + "</b> · live API";
+    document.getElementById("srcNote").textContent = "Live results from /api/search · mode " + data.mode;
+    render(data.hits.map(h => ({m:{kind:h.record.kind,title:h.record.title,agent:h.record.provenance.agent},
+      score:h.score, matched:h.matchedTerms})));
+  }catch(e){
+    render(searchLocal(q));
+  }
+}
+document.getElementById("go").addEventListener("click", runSearch);
+document.getElementById("q").addEventListener("keydown", e => { if(e.key==="Enter") runSearch(); });
+const chips = document.getElementById("chips");
+EXAMPLES.forEach(q => {
+  const b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.textContent = q;
+  b.addEventListener("click", () => { document.getElementById("q").value = q; runSearch(); });
+  chips.appendChild(b);
+});
+document.getElementById("bench").innerHTML = BENCH.map(([q, tokN, pct]) =>
+  `<div class="bar-row"><div class="q">${q}</div>
+   <div class="bar-track"><div class="bar base" style="width:100%"></div><span>5,848</span></div>
+   <div class="bar-track"><div class="bar" style="width:${(tokN/5848*100).toFixed(1)}%"></div>
+   <span>${tokN} tok · saved ${pct}%</span></div></div>`
+).join("");
+runSearch();
+</script>
+</body>
+</html>

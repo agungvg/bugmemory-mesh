@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="BugMemory Mesh logo">
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="#1a1712"/>
+  <!-- mesh links -->
+  <g stroke="#f59e0b" stroke-width="14" stroke-linecap="round" opacity="0.9">
+    <line x1="256" y1="256" x2="256" y2="118"/>
+    <line x1="256" y1="256" x2="376" y2="187"/>
+    <line x1="256" y1="256" x2="376" y2="325"/>
+    <line x1="256" y1="256" x2="256" y2="394"/>
+    <line x1="256" y1="256" x2="136" y2="325"/>
+    <line x1="256" y1="256" x2="136" y2="187"/>
+    <line x1="256" y1="118" x2="376" y2="187"/>
+    <line x1="376" y1="187" x2="376" y2="325"/>
+    <line x1="376" y1="325" x2="256" y2="394"/>
+    <line x1="256" y1="394" x2="136" y2="325"/>
+    <line x1="136" y1="325" x2="136" y2="187"/>
+    <line x1="136" y1="187" x2="256" y2="118"/>
+  </g>
+  <!-- agent nodes -->
+  <g fill="#faf7f0">
+    <circle cx="256" cy="118" r="34"/>
+    <circle cx="376" cy="187" r="34"/>
+    <circle cx="376" cy="325" r="34"/>
+    <circle cx="256" cy="394" r="34"/>
+    <circle cx="136" cy="325" r="34"/>
+    <circle cx="136" cy="187" r="34"/>
+  </g>
+  <!-- shared memory core: the bug, remembered -->
+  <circle cx="256" cy="256" r="58" fill="#c2410c"/>
+  <circle cx="256" cy="256" r="58" fill="none" stroke="#faf7f0" stroke-width="10"/>
+  <path d="M232 256 l17 17 l32 -34" fill="none" stroke="#faf7f0" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

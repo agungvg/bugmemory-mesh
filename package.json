@@ -1,0 +1,30 @@
+{
+  "author": "Agung Permana (Lyso)",
+  "bin": {
+    "bugmemory": "dist/src/cli.js"
+  },
+  "description": "Multi-agent incident memory on Meko: coding agents search shared dead-ends and decisions before fixing, so no agent solves the same bug twice.",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  },
+  "keywords": [
+    "mcp",
+    "meko",
+    "agent-memory",
+    "incident-memory",
+    "context-engineering"
+  ],
+  "license": "MIT",
+  "name": "bugmemory-mesh",
+  "scripts": {
+    "build": "tsc",
+    "cli": "node dist/src/cli.js",
+    "demo": "tsc && node dist/src/demo.js",
+    "mcp": "tsc && node dist/src/mcp-server.js",
+    "start": "tsc && node dist/src/server.js",
+    "test": "tsc && node --test \"dist/tests/*.test.js\""
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

@@ -1,0 +1,61 @@
+BugMemory Mesh — one-command demo (mode: LOCAL, offline)
+Seeded 43 memories into datapack "incident-memory"
+
+== 1. Dead-end recall: a new agent hits the auth logout bug ==
+  [incident] score=6.6458 by=triage-agent
+    Intermittent 401s after access token refresh under parallel requests
+    matched: users, 401, after, token, refresh, parallel, requests
+  [dead-end] score=4.3619 by=fixer-agent
+    DEAD END: retrying 401 responses with backoff made logouts worse
+    matched: 401, token, refresh
+  [dead-end] score=3.3806 by=fixer-agent
+    DEAD END: extending access token lifetime only hid the refresh race
+    matched: token, refresh
+  -> The agent learns retrying 401s made it worse BEFORE trying it.
+
+== 2. Token efficiency (measured, reproducible) ==
+Corpus: 42 shared memories in datapack "incident-memory" = 5,848 tokens if dumped whole
+Retrieved slice: top-3 per query
+
+Q: users randomly logged out 401 after token refresh parallel requests
+   baseline 5,848 tok -> retrieved 517 tok  (saved 91.2%)  dead-end in top-3: YES
+   top hit: Intermittent 401s after access token refresh under parallel requests
+Q: postgres connection pool exhaustion latency afternoon report queries
+   baseline 5,848 tok -> retrieved 506 tok  (saved 91.3%)  dead-end in top-3: YES
+   top hit: API latency cliffs every afternoon from Postgres connection pool exhaustion
+Q: cache stampede hot key expiry origin database overload
+   baseline 5,848 tok -> retrieved 459 tok  (saved 92.2%)  dead-end in top-3: YES
+   top hit: Cache stampede on hot key expiry took the origin down for 11 minutes
+Q: duplicate payment webhook double credited balance retry
+   baseline 5,848 tok -> retrieved 452 tok  (saved 92.3%)  dead-end in top-3: YES
+   top hit: Duplicate payment webhooks double-credited customer balances
+Q: kubernetes worker OOMKilled memory batch image processing
+   baseline 5,848 tok -> retrieved 443 tok  (saved 92.4%)  dead-end in top-3: YES
+   top hit: Nightly OOMKills on the image worker after batch size change
+Q: scheduled report hour late daylight saving timezone
+   baseline 5,848 tok -> retrieved 437 tok  (saved 92.5%)  dead-end in top-3: YES
+   top hit: Scheduled reports fired an hour late after daylight saving transition
+Q: poison message blocked order queue consumer crash retry
+   baseline 5,848 tok -> retrieved 437 tok  (saved 92.5%)  dead-end in top-3: YES
+   top hit: One malformed message blocked the order queue for three hours
+Q: new listings not appearing in search index delay
+   baseline 5,848 tok -> retrieved 442 tok  (saved 92.4%)  dead-end in top-3: YES
+   top hit: DEAD END: clearing the search cache did nothing, index itself was stale
+
+Average token savings: 92.1%   Dead-end recall: 8/8
+
+== 3. Promotion gate: private -> reviewer approval -> shared ==
+  pending: "Private hypothesis: refresh race may also affect mobile SDK token storage" (author fixer-agent)
+  self-approval rejected: author cannot approve their own promotion; a reviewer agent must approve
+  approved by reviewer-agent -> scope=shared, provenance.approvedBy=reviewer-agent
+
+== 4. Audit trail (why did the agent do that?) ==
+  2026-12-25T08:23:54.297Z  reviewer-agent  memory_promote_approve  "Private hypothesis: refresh race may also affect mobile SDK token storage" promoted private->shared (author fixer-agent)
+  2026-12-25T08:23:54.238Z  fixer-agent  memory_promote_request  promotion requested for "Private hypothesis: refresh race may also affect mobile SDK token storage"
+  2026-12-25T08:23:54.237Z  fixer-agent  memory_add  note "Private hypothesis: refresh race may also affect mobile SDK token storage" scope=private redactions=0
+  2026-12-25T08:23:54.237Z  reviewer-agent  memory_add  note "Partial batch success must be reported as failure with counts" scope=shared redactions=0
+  2026-12-25T08:23:54.236Z  fixer-agent  memory_add  fix "FIX: CDC indexing shipped, freshness p95 now 23 seconds" scope=shared redactions=0
+  2026-12-25T08:23:54.236Z  reviewer-agent  memory_add  decision "DECISION: change-data-capture indexing with per-document error isolation" scope=shared redactions=0
+
+Mode: LOCAL. Set MEKO_API_KEY to mirror writes to Meko cloud (MEKO_CLOUD).
+No cloud evidence is claimed without a real keyed call.
