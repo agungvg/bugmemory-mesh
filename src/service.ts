@@ -51,8 +51,8 @@ export class BugMemoryService {
     if (this.meko.configured) {
       try {
         await this.meko.memoryAdd({
-          datapack: record.datapack,
-          content: redact(`${record.title}\n\n${record.body}`).text,
+          text: redact(`${record.title}\n\n${record.body}`).text,
+          agent_id: "bugmemory-mesh",
           metadata: {
             kind: record.kind, scope: record.scope, tags: record.tags,
             agent: record.provenance.agent, localId: record.id,

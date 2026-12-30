@@ -135,6 +135,17 @@ errors) and wraps `datapack_list`, `memory_add`, `memory_search`,
 `memory_promote`. If a tool is absent on the server, calls fail gracefully
 with a typed `MekoError` — `tools/list` is the source of truth.
 
+**Verified live 2026-12-30** against `mcp.mekodata.ai` with a real key:
+49 tools listed, datapack "BugMemory Mesh"
+(`49075215-1d14-40f8-abde-a94e1c53431a`, owner) found, a dead-end memory
+mirrored via `memory_add` (id `22c8d70e-764e-4aca-9291-33103a3ffde4`) and
+recalled by `memory_search` (score 0.629). Set `MEKO_DATAPACK_ID` to your
+datapack UUID so writes land in the right datapack; the adapter creates a
+conversation automatically because the live server requires
+`conversation_id`.
+
+![Meko cloud proof](docs/screenshots/meko-cloud-proof.png)
+
 ## How it works
 
 - **Relevance:** deterministic TF-IDF over title/tags/body, title and tag terms

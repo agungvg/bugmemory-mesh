@@ -3,10 +3,10 @@
 > HackerEarth: Yugabyte ContextCon — Remember Everything.
 > Deadline 17 Jan 2027, 23:59 PT. Solo, free, worldwide 18+.
 > Fill every field from this file; attach `docs/demo.mp4` (<5 min) and the
-> public GitHub repo. **Before submitting:** sign up for Meko, set
-> `MEKO_API_KEY`, run `bugmemory meko-tools` + `npm start`, screenshot the
-> MEKO_CLOUD mode badge + a mirrored write, and add that proof to the
-> description (marked TODO below). Do not submit cloud claims without it.
+> public GitHub repo. **Cloud proof done 2026-12-30:** real keyed Meko calls
+> verified (49 tools, datapack owner, mirrored write + search recall) —
+> screenshot `docs/screenshots/meko-cloud-proof.png`, details below.
+> Not yet submitted to HackerEarth.
 
 ## Project name
 
@@ -55,8 +55,15 @@ and memory_promote. Without a key everything runs on an identical-interface
 local engine and labels itself LOCAL; set MEKO_API_KEY and writes mirror to
 the Meko cloud datapack (MEKO_CLOUD).
 
-TODO before submit: attach MEKO_CLOUD proof screenshot (mode badge + mirrored
-write + `bugmemory meko-tools` output) after key signup.
+Cloud proof (verified 2026-12-30 20:35 WIB, real keyed calls to
+mcp.mekodata.ai): tools/list returned 49 tools; datapack_list showed
+"BugMemory Mesh" (49075215-1d14-40f8-abde-a94e1c53431a, grant owner);
+memory_add mirrored a dead-end memory (id
+22c8d70e-764e-4aca-9291-33103a3ffde4, event ADD); memory_search recalled it
+(score 0.629, hash f7bef1f3c99dde661beab0809c5aa9bc). Screenshot:
+docs/screenshots/meko-cloud-proof.png. Adapter updated to the live schema
+(conversation_id required, text field, metadata as JSON string,
+MEKO_DATAPACK_ID).
 
 ## Links
 
@@ -96,9 +103,10 @@ Demo: https://bugmemory-mesh.vercel.app
 
 ## Pre-submit checklist
 
-- [ ] Meko signup + API key created by Lyso; `MEKO_API_KEY` set locally (never committed)
-- [ ] `node dist/src/cli.js meko-tools` output captured (real cloud tool list)
-- [ ] `npm start` shows mode MEKO_CLOUD; one mirrored write verified in Meko
-- [ ] Cloud proof screenshot added to description + repo README
+- [x] Meko signup + API key created by Lyso, stored in Secure Vault connector (never committed)
+- [x] Real cloud tool list captured: 49 tools (2026-12-30)
+- [x] Mirrored write verified in Meko: memory 22c8d70e, search recall score 0.629
+- [x] Cloud proof screenshot added: docs/screenshots/meko-cloud-proof.png + README
+- [ ] Re-run `npm test` + build after adapter schema fix, push repo update
 - [ ] Demo video uploaded (<5 min), repo public, live demo URL filled in
 - [ ] Submit on HackerEarth before 17 Jan 2027 23:59 PT

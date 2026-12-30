@@ -23,6 +23,8 @@ export class MekoError extends Error {
 export interface MekoConfig {
   url: string;
   apiKey?: string;
+  datapackId?: string;
+  conversationId?: string;
   timeoutMs?: number;
 }
 
@@ -30,7 +32,9 @@ export function mekoConfigFromEnv(env: NodeJS.ProcessEnv = process.env): MekoCon
   return {
     url: env.MEKO_MCP_URL ?? "https://mcp.mekodata.ai/mcp",
     apiKey: env.MEKO_API_KEY || undefined,
-    timeoutMs: Number(env.MEKO_TIMEOUT_MS ?? 15000),
+    datapackId: env.MEKO_DATAPACK_ID || undefined,
+    conversationId: env.MEKO_CONVERSATION_ID || undefined,
+    timeoutMs: Number(env.MEKO_TIMEOUT_MS ?? 30000),
   };
 }
 
@@ -71,6 +75,7 @@ export class MekoMcpClient {
       Accept: "application/json, text/event-stream",
       Authorization: `Bearer ${this.config.apiKey}`,
       "MCP-Protocol-Version": "2025-03-26",
+      "User-Agent": "meko-mcp-installer/1.0",
     };
     if (this.sessionId) headers["Mcp-Session-Id"] = this.sessionId;
 
@@ -140,10 +145,40 @@ export class MekoMcpClient {
     return this.rpc("tools/list", {});
   }
 
+  private conversationId: string | undefined;
+
+  /** Live server requires conversation_id on most tools; create once. */
+  private async ensureConversation(): Promise<string> {
+    if (this.conversationId) return this.conversationId;
+    if (this.config.conversationId) {
+      this.conversationId = this.config.conversationId;
+      return this.conversationId;
+    }
+    const raw = await this.rpc("tools/call", {
+      name: "conversation_create",
+      arguments: { title: "BugMemory Mesh", agent_id: "bugmemory-mesh" },
+    }) as { content?: { text?: string }[] };
+    const parsed = JSON.parse(raw.content?.[0]?.text ?? "{}") as { id?: string };
+    if (!parsed.id) throw new MekoError("conversation_create returned no id", "MEKO_RPC");
+    this.conversationId = parsed.id;
+    return parsed.id;
+  }
+
   /** Generic tools/call — the one primitive every wrapper below uses. */
   async callTool(name: string, args: Record<string, unknown>): Promise<unknown> {
     await this.ensureInitialized();
-    return this.rpc("tools/call", { name, arguments: args });
+    const enriched: Record<string, unknown> = { ...args };
+    if (name !== "conversation_create" && !enriched.conversation_id) {
+      enriched.conversation_id = await this.ensureConversation();
+    }
+    if (this.config.datapackId && !enriched.datapack_id && name !== "conversation_create") {
+      enriched.datapack_id = this.config.datapackId;
+    }
+    delete enriched.datapack;
+    if (enriched.metadata && typeof enriched.metadata !== "string") {
+      enriched.metadata = JSON.stringify(enriched.metadata);
+    }
+    return this.rpc("tools/call", { name, arguments: enriched });
   }
 
   // Named wrappers for the Meko tool surface. Each fails gracefully with a
